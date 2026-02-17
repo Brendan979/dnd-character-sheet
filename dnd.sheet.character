@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>D&D Character Sheet</title>
+
+
+
+<style>
+
+body {
+
+  font-family: "Georgia", serif;
+
+  background: #2f241a;
+
+  margin: 0;
+
+  padding: 20px;
+
+}
+
+.container {
+
+  max-width: 1100px;
+
+  margin: auto;
+
+  background: #f4ecd8;
+
+  color: #2b1d0e;
+
+  padding: 25px;
+
+  border-radius: 12px;
+
+  box-shadow: 0 0 25px rgba(0,0,0,0.6);
+
+  border: 8px solid #6b4b2a;
+
+}
+
+h1, h2 { text-align: center; }
+
+input, textarea {
+
+  width: 100%;
+
+  padding: 6px;
+
+  margin: 4px 0 10px;
+
+  border-radius: 6px;
+
+  border: 1px solid #6b4b2a;
+
+  background: #fff8e7;
+
+}
+
+button {
+
+  padding: 6px 10px;
+
+  border: none;
+
+  background: #6b4b2a;
+
+  color: white;
+
+  border-radius: 6px;
+
+  cursor: pointer;
+
+  margin: 2px;
+
+}
+
+button:hover { background: #8a6237; }
+
+.initiative-row {
+
+  padding: 8px;
+
+  background: #e6d3a3;
+
+  margin-bottom: 6px;
+
+  border: 1px solid #6b4b2a;
+
+  border-radius: 6px;
+
+}
+
+.active-turn {
+
+  background: #cfae5b !important;
+
+  border: 2px solid #8a6237;
+
+}
+
+.condition-icons {
+
+  margin-top: 4px;
+
+}
+
+.icon {
+
+  display: inline-block;
+
+  padding: 3px 6px;
+
+  margin: 2px;
+
+  border-radius: 4px;
+
+  background: #d8c08a;
+
+  border: 1px solid #6b4b2a;
+
+  cursor: pointer;
+
+  font-size: 12px;
+
+}
+
+.icon.active {
+
+  background: #8a6237;
+
+  color: #fff;
+
+}
+
+.round-display {
+
+  text-align: center;
+
+  font-weight: bold;
+
+  margin: 10px 0;
+
+}
+
+.turn-controls { text-align: center; margin-bottom: 10px; }
+
+</style>
+
+</head>
+
+<body>
+
+
+
+<div class="container">
+
+<h1>Adventurer Character Sheet</h1>
+
+
+
+<h2>Combat Initiative Tracker</h2>
+
+<input id="initName" placeholder="Combatant name">
+
+<input id="initValue" type="number" placeholder="Initiative roll">
+
+<button onclick="addInitiative()">Add to Combat</button>
+
+
+
+<div class="round-display" id="roundDisplay">Round: 1</div>
+
+
+
+<div class="turn-controls">
+
+  <button onclick="prevTurn()">Previous Turn</button>
+
+  <button onclick="nextTurn()">Next Turn</button>
+
+  <button onclick="resetCombat()">Reset Combat</button>
+
+</div>
+
+
+
+<div id="initiativeList"></div>
+
+
+
+<h2>Dice Roller</h2>
+
+<button onclick="rollDice(20)">Roll d20</button>
+
+<input id="customDice" placeholder="e.g. 2d6">
+
+<button onclick="rollCustom()">Roll</button>
+
+<h3 id="diceResult">Result: -</h3>
+
+
+
+<h2>Notes</h2>
+
+<textarea id="notes" rows="4"></textarea>
+
+
+
+<button onclick="clearSheet()">Clear Character</button>
+
+</div>
+
+
+
+<script>
+
+const fields=document.querySelectorAll("input, textarea");
+
+let initiatives=[];
+
+let currentTurn=0;
+
+let round=1;
+
+
+
+const CONDITIONS=[
+
+"Blinded","Charmed","Deafened","Frightened","Grappled",
+
+"Incapacitated","Invisible","Paralyzed","Petrified",
+
+"Poisoned","Prone","Restrained","Stunned","Unconscious"
+
+];
+
+
+
+function addInitiative(){
+
+let name=initName.value;
+
+let val=parseInt(initValue.value);
+
+if(!name || isNaN(val)) return;
+
+initiatives.push({name,val,conditions:[]});
+
+initiatives.sort((a,b)=>b.val-a.val);
+
+initName.value=""; initValue.value="";
+
+currentTurn=0; round=1;
+
+renderInitiatives(); saveData();
+
+}
+
+
+
+function toggleCondition(i,condition){
+
+let list=initiatives[i].conditions;
+
+if(list.includes(condition)){
+
+list.splice(list.indexOf(condition),1);
+
+}else{
+
+list.push(condition);
+
+}
+
+renderInitiatives(); saveData();
+
+}
+
+
+
+function renderInitiatives(){
+
+initiativeList.innerHTML="";
+
+initiatives.forEach((c,i)=>{
+
+let activeClass=(i===currentTurn)?"initiative-row active-turn":"initiative-row";
+
+let conditionIcons=CONDITIONS.map(cond=>{
+
+let active=c.conditions.includes(cond)?"icon active":"icon";
+
+return `<span class="${active}" onclick="toggleCondition(${i},'${cond}')">${cond.slice(0,3)}</span>`;
+
+}).join("");
+
+
+
+initiativeList.innerHTML+=`
+
+<div class="${activeClass}">
+
+<strong>${c.name}</strong> — ${c.val}
+
+<div class="condition-icons">${conditionIcons}</div>
+
+<button onclick="removeInitiative(${i})">Remove</button>
+
+</div>`;
+
+});
+
+roundDisplay.textContent="Round: "+round;
+
+}
+
+
+
+function removeInitiative(i){
+
+initiatives.splice(i,1);
+
+if(currentTurn>=initiatives.length) currentTurn=0;
+
+renderInitiatives(); saveData();
+
+}
+
+
+
+function nextTurn(){
+
+if(initiatives.length===0) return;
+
+currentTurn++;
+
+if(currentTurn>=initiatives.length){
+
+currentTurn=0; round++;
+
+}
+
+renderInitiatives(); saveData();
+
+}
+
+
+
+function prevTurn(){
+
+if(initiatives.length===0) return;
+
+currentTurn--;
+
+if(currentTurn<0){
+
+currentTurn=initiatives.length-1;
+
+round=Math.max(1,round-1);
+
+}
+
+renderInitiatives(); saveData();
+
+}
+
+
+
+function resetCombat(){ currentTurn=0; round=1; renderInitiatives(); saveData(); }
+
+
+
+function rollDice(s){ diceResult.textContent="Result: "+(Math.floor(Math.random()*s)+1); }
+
+function rollCustom(){
+
+let m=customDice.value.match(/(\d+)d(\d+)/); if(!m)return;
+
+let t=0; for(let i=0;i<m[1];i++) t+=Math.floor(Math.random()*m[2])+1;
+
+diceResult.textContent="Result: "+t;
+
+}
+
+
+
+function saveData(){
+
+let data={};
+
+fields.forEach(f=>data[f.id]=f.value);
+
+data.initiatives=initiatives;
+
+data.currentTurn=currentTurn;
+
+data.round=round;
+
+localStorage.setItem("dndSheet",JSON.stringify(data));
+
+}
+
+
+
+function loadData(){
+
+let data=JSON.parse(localStorage.getItem("dndSheet")); if(!data)return;
+
+fields.forEach(f=>{if(data[f.id])f.value=data[f.id];});
+
+initiatives=data.initiatives||[];
+
+currentTurn=data.currentTurn||0;
+
+round=data.round||1;
+
+renderInitiatives();
+
+}
+
+
+
+function clearSheet(){
+
+if(confirm("Clear character?")){
+
+localStorage.removeItem("dndSheet");
+
+location.reload();
+
+}}
+
+loadData();
+
+</script>
+
+</body>
+
+</html>
